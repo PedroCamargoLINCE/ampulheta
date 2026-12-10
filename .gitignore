@@ -33,4 +33,6 @@ web/.vite/
 # Relatórios locais do Impeccable (critique/polish)
 .impeccable/
 
-# Brutos de São Paulo (~870 mil processos, ~350 MB): fora do git até a decisão de armazenamento da fase B (ADR-008)
+# Segredos locais da função da consulta (wrangler dev)
+consulta/.dev.vars
+consulta/.wrangler/

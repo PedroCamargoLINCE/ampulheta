@@ -15,8 +15,59 @@ Ação esperada do outro lado:
 
 ---
 
-## 2026-11-03 · ML → Web · contrato 1.3.0: curvas por transição (`origem`/`destino`) e `marcos`
+## 2026-11-05 · ML → Web · consulta por número: a API não aceita CORS, precisa de função mínima
+Status: resolvido (2026-11-05) — hospedagem no Cloudflare Workers, plano gratuito (`consulta/`):
+GET com um número CNJ do TJSP, dígitos verificadores conferidos, só a busca `match` em
+`numeroProcesso`, chave como segredo do Worker, CORS só para o site, nada gravado. Respostas
+parciais da API (shard recusado, visto em 2026-11-05) viram "tente de novo", como no coletor.
+Em Estimar tempo, a busca preenche vara, classe, fase (último marco de `marcos` atingido, pela
+data do primeiro movimento, como no preparo) e tempo; processo já sentenciado ou só com registro
+de 2º grau recebe aviso em vez de número. Com a API cheia, o navegador tenta de novo sozinho
+por até 5 minutos (a função segue sem estado). A função é publicada pelo workflow `consulta` quando
+existem os segredos do Cloudflare e do DataJud, e o site só mostra a busca com a variável
+`CONSULTA_URL`; o passo a passo está em `consulta/README.md`
+O que mudou: testei a API Pública com preflight `OPTIONS` e com `POST` enviando `Origin`; ela
+responde sem nenhum `Access-Control-Allow-*`, então o navegador bloqueia a chamada direta. A
+decisão está em DECISOES.md (ADR-016): a tela "meu processo" consulta por número através de uma
+função mínima e sem estado, da frente do site, que recebe um número CNJ, faz à API uma busca
+`match` em `numeroProcesso` no índice `api_publica_tjsp` com a chave pública no header
+`Authorization: APIKey ...`, e devolve classe, órgão julgador, data de ajuizamento e os
+movimentos (código e data). Nada é gravado; nenhum outro tipo de consulta é aceito. A descoberta
+da fase é feita no navegador com `marcos` do contrato 1.3.0 (o código de cada marco já está no
+JSON publicado). A chave pública vigente está em datajud-wiki.cnj.jus.br/api-publica/acesso;
+nunca a coloque em arquivo versionado. A API demora 30 a 50 s e devolve 429/504 em pico:
+a função precisa de timeout generoso e a tela, de mensagem de espera.
+Ação esperada: escolher a hospedagem da função (sem custo e sem estado), implementar e marcar
+este item como resolvido. Nada muda no pipeline nem no contrato.
+
+## 2026-11-04 · ML → todos · brutos de Campinas e São Paulo; São Paulo em Git LFS
 Status: aberto
+O que mudou: `raw/campinas/2026-11-04/` (15 varas, 75.910 processos, 45 MB) está completo e
+versionado como arquivo comum. `raw/sao-paulo/2026-11-04/` (124 varas, ~870 mil processos,
+>300 MB) está em coleta e suas páginas `.jsonl.gz` são objetos Git LFS (ADR-015); manifesto e
+totais seguem como texto. Nada foi preparado nem publicado ainda com esses recortes; o
+`curvas.json` continua só com Sorocaba.
+Ação esperada: nenhuma para o site. O checkout do CI não baixa LFS e o site não lê `ml/raw/`.
+Quem for rodar o preparo de São Paulo roda antes `git lfs pull --include="ml/raw/sao-paulo/**"`.
+
+## 2026-11-04 · ML → todos · 2º grau coletado: trânsito segue fora; apelação é observável
+Status: aberto
+O que mudou: `raw/2026-10-29-g2/` (ADR-013) tem os registros de 2º grau dos 38.491 números do
+snapshot (9.911 registros, 24,5% dos processos com recurso). O preparo funde esses movimentos no
+trânsito em julgado, mas a cobertura só vai de 34% para 39%: o código 848 não é enviado de forma
+confiável em nenhum grau, então nenhuma curva com destino no trânsito é publicada. O Parquet
+ganhou `registros_recurso` e `classe_recurso`; `eventos.parquet` tem os movimentos de 2º grau com
+`grau = G2`. Curvas publicadas não mudaram (ajuizamento → sentença e audiência → sentença).
+Ação esperada: nenhuma para o site. Para o pipeline, decidir se "entrada em 2º grau → julgamento
+da apelação" entra como transição (79% com julgamento registrado, mediana 66 dias).
+
+## 2026-11-03 · ML → Web · contrato 1.3.0: curvas por transição (`origem`/`destino`) e `marcos`
+Status: resolvido (2026-11-05) — `buscarCurva` filtra por origem e destino (sem origem, só
+ajuizamento → sentença); Explorar dados ganhou o seletor "Contar o tempo" (desde o ajuizamento ou
+desde a audiência, as duas curvas comparadas sempre na mesma contagem); Estimar tempo pergunta
+"Em que fase está?" e, com "Já teve audiência", usa a curva audiência → sentença com o tempo desde
+a audiência. As opções saem das origens publicadas e dos nomes em `marcos`; o link guarda
+`fase=`. Os códigos TPU de `marcos` ficam para a consulta por número (A4)
 O que mudou: `contracts/` está na versão 1.3.0. Cada curva traz `origem` e `destino` (ausentes =
 ajuizamento → sentença) e o documento traz `marcos`, a lista de etapas com os códigos TPU que as
 caracterizam. `data/publicado/curvas.json` tem agora 54 curvas: as 36 de ajuizamento → sentença de
